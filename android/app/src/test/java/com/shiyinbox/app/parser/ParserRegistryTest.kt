@@ -42,7 +42,7 @@ class ParserRegistryTest {
 
     @Test fun explicitSingleAndEmptyInputErrorsDoNotMakeRequests() = runBlocking {
         MockWebServer().use { server ->
-            val engine = ParserRegistry.engine(OkHttpClient(), server.url("/"))
+            val engine = ParserRegistry.engine(OkHttpClient(), server.startOnIpv4Loopback())
             assertTrue(engine.parseSingle("$dy；$bv", emptyMap()).errors.single().message.contains("单条"))
             assertTrue(engine.parseText("未含链接的分享", emptyMap()).errors.single().message.contains("未识别"))
             val badCookie = "sid=private-token\r\nInjected: other-private-token"
@@ -66,7 +66,7 @@ class ParserRegistryTest {
                     }
                 }
             }
-            val engine = ParserRegistry.engine(OkHttpClient(), server.url("/"))
+            val engine = ParserRegistry.engine(OkHttpClient(), server.startOnIpv4Loopback())
             val notes = "https://www.xiaohongshu.com/explore/abc?xsec_token=s%2Bt"
             val dy2 = dy.replace("12345", "98765")
             val result = engine.parseText("$dy、$notes、$dy2、$dy", mapOf(

@@ -2,6 +2,7 @@ package com.shiyinbox.app.parser
 
 import com.shiyinbox.app.model.*
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -15,7 +16,9 @@ import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.ProtocolException
 import java.net.Proxy
+import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.Deflater
@@ -27,12 +30,13 @@ import javax.net.ssl.SSLPeerUnverifiedException
 class CommonHttpTest {
     private val page = "https://www.bilibili.com/video/BV1Y11kzrEMd/"
     private lateinit var server: MockWebServer
+    private lateinit var baseUrl: HttpUrl
     private lateinit var http: CommonHttp
 
     @Before fun start() {
         server = MockWebServer()
-        server.start()
-        http = CommonHttp(baseUrl = server.url("/"), maxBodyBytes = 256)
+        baseUrl = server.startOnIpv4Loopback()
+        http = CommonHttp(baseUrl = baseUrl, maxBodyBytes = 256)
     }
 
     @After fun stop() = server.shutdown()
@@ -40,7 +44,7 @@ class CommonHttpTest {
     @Test fun directConnectionScopesAccountCookieOnEachRedirect() = runBlocking {
         val client = OkHttpClient.Builder()
             .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved("invalid.invalid", 1234))).build()
-        val direct = CommonHttp(client, server.url("/"))
+        val direct = CommonHttp(client, baseUrl)
         server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", page))
         server.enqueue(MockResponse().setResponseCode(307).addHeader("Location", "https://m.bilibili.com/end"))
         server.enqueue(MockResponse().setBody("完成"))
@@ -110,8 +114,9 @@ class CommonHttpTest {
         assertEquals(5, server.requestCount)
     }
 
-    @Test fun retriesOnlyOnceForTimeoutEofAndTlsEof() = runBlocking {
+    @Test fun retriesTransientConnectionFailuresOnlyOnce() = runBlocking {
         val failures = listOf(EOFException(), SocketTimeoutException(),
+            ProtocolException("unexpected end of stream"), SocketException("Connection reset"),
             SSLHandshakeException("remote host terminated the handshake"))
         for (failure in failures) {
             val attempts = AtomicInteger()
@@ -120,7 +125,7 @@ class CommonHttpTest {
                 it.proceed(it.request())
             }.build()
             server.enqueue(MockResponse().setBody("新响应"))
-            assertEquals("新响应", CommonHttp(client, server.url("/")).get(page).body)
+            assertEquals("新响应", CommonHttp(client, baseUrl).get(page).body)
             assertEquals(2, attempts.get())
         }
         val attempts = AtomicInteger()
@@ -128,7 +133,7 @@ class CommonHttpTest {
             attempts.incrementAndGet()
             throw SocketTimeoutException()
         }.build()
-        assertTrue(expectIo { CommonHttp(alwaysFails, server.url("/")).get(page) }.message.orEmpty().contains("已重试一次"))
+        assertTrue(expectIo { CommonHttp(alwaysFails, baseUrl).get(page) }.message.orEmpty().contains("已重试一次"))
         assertEquals(2, attempts.get())
     }
 
@@ -140,7 +145,7 @@ class CommonHttpTest {
             attempts.incrementAndGet()
             throw SSLPeerUnverifiedException("unexpected EOF")
         }.build()
-        expectIo { CommonHttp(noTrust, server.url("/")).get(page) }
+        expectIo { CommonHttp(noTrust, baseUrl).get(page) }
         assertEquals(1, attempts.get())
         assertEquals(1, server.requestCount)
     }

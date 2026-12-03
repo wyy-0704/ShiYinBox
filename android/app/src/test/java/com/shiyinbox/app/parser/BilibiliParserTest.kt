@@ -23,8 +23,8 @@ class BilibiliParserTest {
     private lateinit var parser: ParserEngine
 
     @Before fun start() {
-        server.start()
-        parser = ParserRegistry.engine(OkHttpClient.Builder().readTimeout(2, TimeUnit.SECONDS).build(), server.url("/"))
+        val baseUrl = server.startOnIpv4Loopback()
+        parser = ParserRegistry.engine(OkHttpClient.Builder().readTimeout(2, TimeUnit.SECONDS).build(), baseUrl)
     }
 
     @After fun stop() = server.shutdown()

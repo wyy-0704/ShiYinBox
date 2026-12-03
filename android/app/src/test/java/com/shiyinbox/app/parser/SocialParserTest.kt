@@ -14,9 +14,11 @@ import java.net.URLEncoder
 class SocialParserTest {
     private val server = MockWebServer()
     private val client = OkHttpClient()
-    private val engine by lazy { ParserRegistry.engine(client, server.url("/")) }
+    private lateinit var engine: ParserEngine
 
-    @Before fun start() = server.start()
+    @Before fun start() {
+        engine = ParserRegistry.engine(client, server.startOnIpv4Loopback())
+    }
     @After fun stop() = server.shutdown()
 
     @Test fun douyinShortLinkFindsRequestedMixAndScopesVodCookie() = runBlocking {
