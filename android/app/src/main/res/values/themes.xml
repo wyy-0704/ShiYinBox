@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ShiyinBox" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/launch_surface</item>
+        <item name="android:colorAccent">@color/launch_accent</item>
+        <item name="android:statusBarColor">@color/launch_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/launch_surface</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <item name="ic_launcher" type="mipmap">@drawable/ic_launcher_legacy</item>
+    <item name="ic_launcher_round" type="mipmap">@drawable/ic_launcher_legacy</item>
+</resources>

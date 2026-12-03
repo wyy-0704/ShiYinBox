@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-h05f02kmLZoX4Ln28eQknwFnU+0Zr8PNLjZHLnPDPQE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#f5f7f5">
+  <title>拾音盒 · 音频工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23136854'/%3E%3Cpath d='M9 18v5m5-11v16m6-20v24m6-19v14m5-10v6' stroke='%23c4f4ca' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script>(() => {
+  let theme;
+  try { theme = localStorage.getItem("shiyin.theme"); } catch {}
+  document.documentElement.dataset.theme = ["light", "dark"].includes(theme)
+    ? theme : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+})();</script>
+  <!-- The workspace paints from this document before any local tool modules load. -->
+  <style>
+:root {
+  color-scheme:light;
+  --page:#f5f7f5;--surface:#fff;--surface-2:#f5f8f5;--ink:#1b3028;--muted:#5d7066;--line:#dce5dd;--accent:#17694e;--accent-hover:#10553e;--accent-soft:#e1f2e6;--radius:16px;--faint:#eaf0ea;--disabled:#75877c;--empty-back:#dcece0;--empty-mid:#edf5ee;--empty-front:#f7fbf6;--empty-line:#aec9b4;--danger:#ab4637;--shadow:0 3px 14px rgba(25,61,39,.025);
+  font-family:"HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);background:var(--page);
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;--page:#111916;--surface:#1a2520;--surface-2:#1e2c25;--ink:#e8eee9;--muted:#a5b8ac;--line:#34463b;--accent:#87d5a8;--accent-hover:#a3e8ba;--accent-soft:#273d30;--faint:#29382e;--disabled:#8ba193;--empty-back:#344c3c;--empty-mid:#263d30;--empty-front:#26372c;--empty-line:#4d6b55;--danger:#ffab94;--shadow:none;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:20px}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;margin:0;min-width:280px;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button{border:0;background:transparent}
+button:disabled,input:disabled,select:disabled{cursor:default}
+:where(button,a,input,select,textarea):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button:enabled{transition:background .14s,color .14s,border-color .14s}
+:where(h1,h2,h3,p){margin:0}
+svg{display:block;flex:none}
+button svg,[data-icon] svg,.icon-btn [data-icon]{pointer-events:none}
+.ui-icon{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+[data-icon]{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Workspace shell and navigation */
+.shell{width:min(1240px,calc(100% - clamp(48px,8vw,144px)));margin-inline:auto}
+.topbar{flex:none;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar-inner,.brand,.main-nav,.nav-item,.nav-tools,.service-status,.heading-label,.card-heading,.platforms,.platform,.btn,.parse-actions,.queue-tools,.directory-row,.deck-heading,.deck-heading h2,.deck-status,.deck-footer,.deck-caption{display:flex;align-items:center}
+.topbar-inner{min-height:67px;gap:clamp(22px,4.6vw,73px)}
+.brand{gap:11px;flex:none;text-decoration:none;color:var(--ink);font-size:23px;font-weight:600;letter-spacing:.04em;line-height:1}
+.brand-mark{width:37px;height:37px}
+.main-nav{align-self:stretch;gap:7px}
+.nav-item{position:relative;align-self:stretch;gap:8px;white-space:nowrap;color:var(--muted);padding:0 15px;font-size:14px;font-weight:400}
+.nav-item.current{color:var(--accent);background:linear-gradient(to top,var(--accent-soft) -90%,transparent 78%)}
+.nav-item.current::after{position:absolute;content:"";width:33px;height:3px;background:var(--accent);bottom:0;left:50%;transform:translateX(-50%);border-radius:3px 3px 0 0}
+.nav-item:hover{color:var(--accent);background:var(--surface-2)}
+.nav-tools{margin-left:auto;gap:6px}
+.icon-btn{height:35px;min-width:35px;display:inline-grid;place-items:center;border-radius:9px;color:var(--muted);padding:0 6px}
+.icon-btn:hover{background:var(--faint);color:var(--ink)}
+.service-status{font-size:12px;color:var(--muted);gap:7px;white-space:nowrap}
+.service-status i,.deck-status i{height:7px;width:7px;border-radius:50%;background:#90a198}
+.service-status.connected i{background:#3c9c68;box-shadow:0 0 0 3px var(--accent-soft)}
+.toolbar-divider{height:18px;width:1px;background:var(--line);margin:0 6px}
+.live-count,.count-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:var(--faint);color:var(--muted);font-size:12px;font-weight:600;line-height:1.2;min-width:22px;padding:3px 6px}
+.live-count{background:var(--accent-soft);color:var(--accent)}
+.workspace-scroll{flex:1;min-height:0;overflow:auto;scroll-padding-block:14px}
+.workspace{padding:clamp(22px,3.3vh,42px) 0 22px}
+.page-heading{margin-bottom:22px}
+h1{font-weight:600;font-size:clamp(30px,2.5vw,41px);line-height:1.32;letter-spacing:-.05em}
+.page-heading p{font-size:14px;color:var(--muted);margin-top:5px;letter-spacing:.015em}
+
+/* Parser and platform badges */
+.source-grid{display:grid;grid-template-columns:minmax(0,1.96fr) minmax(245px,1fr);gap:20px;align-items:stretch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.source-card{padding:22px 24px 23px;min-width:0}
+.card-heading,.queue-heading,.deck-heading,.deck-footer{justify-content:space-between;gap:12px}
+.heading-label{gap:11px;min-width:0}
+.section-icon{width:32px;height:32px;display:grid;place-items:center;background:var(--accent-soft);border-radius:9px;color:var(--accent);flex:none}
+h2{font-size:19px;font-weight:600;letter-spacing:-.035em;line-height:1.35}
+.platforms{gap:6px}
+.platform{font-size:12px;line-height:22px;padding:0 7px;gap:4px;border-radius:6px;white-space:nowrap;font-weight:600}
+.platform svg{width:14px;height:14px}
+.platform.bilibili{background:#fbedf4;color:#ad497e}
+.platform.bilibili svg{color:#418eae}
+.platform.douyin{background:#eaf3f1;color:#213931}
+.platform.douyin svg{filter:drop-shadow(1px 1px 0 #60c7c2)}
+.platform.xhs{background:#fff0eb;color:#b94735}
+[data-theme="dark"] .platform.bilibili{background:#422f3d;color:#f3b1d0}
+[data-theme="dark"] .platform.douyin{background:#263e38;color:#d3ede6}
+[data-theme="dark"] .platform.xhs{background:#472f2c;color:#ffbcad}
+#source-text{display:block;width:100%;height:91px;min-height:78px;resize:vertical;margin:18px 0 16px;padding:13px 16px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.85;color:var(--ink)}
+#source-text::placeholder{color:var(--muted);opacity:.9}
+#source-text:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.parse-actions{gap:9px}
+.btn{justify-content:center;gap:8px;padding:0 16px;min-height:39px;border:1px solid transparent;border-radius:8px;font-size:14px;font-weight:600;white-space:nowrap;line-height:1.3}
+.primary{background:var(--accent);color:var(--surface)}
+.primary:enabled:hover{background:var(--accent-hover)}
+.primary:disabled{opacity:.65}
+.secondary{border-color:var(--line);background:var(--surface);color:var(--ink)}
+.secondary:enabled:hover,.directory-picker:enabled:hover,.square:enabled:hover,.select-wrap select:hover{background:var(--surface-2);border-color:var(--muted)}
+.quiet,.text-btn{color:var(--muted)}
+.quiet:enabled:hover,.text-btn:enabled:hover{color:var(--accent);background:var(--accent-soft)}
+.clear-input{margin-left:auto;padding-inline:7px;font-weight:400}
+.inline-error{font-size:13px;color:var(--danger);margin-top:12px;overflow-wrap:anywhere}
+
+/* Cassette monitor */
+.deck{position:relative;min-width:0;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:18px 20px 16px;border-radius:var(--radius);background-color:#214e3c;background-image:linear-gradient(90deg,#123d2f66,#234e3b0d),linear-gradient(#b7dfac0b 1px,transparent 1px),linear-gradient(90deg,#b7dfac0b 1px,transparent 1px),radial-gradient(ellipse at 85% 50%,#497456 0,transparent 82%);background-size:auto,16px 16px,16px 16px,auto;color:#eff7e8}
+.deck-heading{z-index:1}
+.deck-heading h2{font-size:15px;gap:8px;letter-spacing:.02em}
+.deck-heading h2 svg{color:#b6e2b7}
+.deck-status{font-size:11px;gap:6px;border:1px solid #b6dbba40;border-radius:20px;padding:2px 9px;color:#dcebd7;background:#123c2c5e}
+.deck-status i{width:5px;height:5px;background:#c3dab8}
+.deck.is-playing .deck-status i{background:#b2ffad;box-shadow:0 0 6px #c8ff9d}
+.tape{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:91%;height:66%;max-height:175px;filter:drop-shadow(1px 5px 5px #0d2c2240)}
+.deck-footer{margin-top:auto;color:#c7d7c7;font-size:12px;z-index:1}
+.deck-caption{gap:7px;min-width:0}
+#deck-caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deck-wave{width:66px;height:17px;color:#9bc098}
+.deck.is-playing .deck-wave{animation:meter 1s ease-in-out infinite alternate}
+@keyframes meter {
+  to{transform:scaleY(.5)}
+}
+
+/* Queue and empty state */
+.queue-card{margin-top:20px;overflow:hidden}
+.queue-heading{display:flex;align-items:center;padding:16px 24px;border-bottom:1px solid var(--line)}
+.queue-heading .count-badge{margin-left:1px}
+.queue-tools{gap:14px}
+.check-label,.text-btn{display:flex;align-items:center;gap:6px;font-size:13px}
+.check-label{color:var(--muted);cursor:pointer}
+.check-label input{margin:0;width:15px;height:15px;accent-color:var(--accent)}
+.text-btn{padding:5px 2px;border-radius:5px}
+.text-btn svg{width:15px}
+.text-btn:disabled,.check-label:has(:disabled){color:var(--disabled);cursor:default}
+.empty-queue{display:grid;place-items:center;align-content:center;min-height:clamp(153px,21vh,226px);padding:18px;text-align:center}
+.empty-queue h3{font-size:16px;line-height:1.4;font-weight:600;margin-top:5px}
+.empty-queue p{color:var(--muted);font-size:13px;margin-top:4px}
+
+/* Export controls */
+.dock{flex:none;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -5px 18px #1d442809}
+.dock-inner{min-height:89px;padding-block:12px;display:flex;align-items:flex-end;gap:clamp(13px,1.9vw,31px)}
+.field-caption{font-size:12px;line-height:1.45;color:var(--muted);display:block;margin-bottom:5px}
+.directory-block{flex:1 1 35%;min-width:0}
+.directory-row{gap:6px}
+.lan-save-hint{display:flex;align-items:center;min-height:37px;font-size:13px;color:var(--muted)}
+.directory-picker,.square,.select-wrap select{background:var(--surface);border:1px solid var(--line);border-radius:8px;height:37px;color:var(--ink)}
+.directory-picker{display:flex;align-items:center;gap:9px;padding:0 10px;min-width:60px;max-width:100%;flex:1;text-align:left;font-size:13px}
+.directory-picker>span:first-child{color:var(--accent)}
+#directory-path{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.directory-picker>span:last-child svg,.select-wrap svg{width:14px;color:var(--muted)}
+.square{width:36px;min-width:36px;color:var(--muted)}
+.square svg{width:17px}
+.grouping-option{align-self:flex-end;position:relative;display:flex;align-items:center;gap:8px;height:37px;white-space:nowrap;cursor:pointer;font-size:13px;color:var(--muted)}
+.grouping-option input{position:absolute;opacity:0;width:30px;height:17px;left:0;margin:0}
+.switch{position:relative;width:28px;height:16px;background:#bdc9c1;border-radius:20px;flex:none}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;background:white;border-radius:50%;box-shadow:0 1px 2px #16332124;transition:transform .12s}
+.grouping-option input:checked+.switch{background:#217751}
+.grouping-option input:checked+.switch::after{transform:translateX(12px)}
+.grouping-option input:focus-visible+.switch{outline:2px solid var(--accent);outline-offset:3px}
+.format-block{border-left:1px solid var(--line);padding-left:clamp(13px,2vw,30px)}
+.select-wrap{position:relative}
+.select-wrap select{-webkit-appearance:none;-moz-appearance:none;appearance:none;background-image:none;padding:0 32px 0 12px;min-width:116px;font-size:13px;font-weight:600}
+.select-wrap select::-ms-expand{display:none}
+.select-wrap>span{pointer-events:none;position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+.download{min-height:37px;padding-inline:18px}
+.toast-stack{position:fixed;z-index:1000;top:76px;right:max(14px,calc((100vw - 1240px) / 2));display:grid;gap:6px;max-width:min(390px,calc(100vw - 28px));pointer-events:none}
+.toast{padding:10px 15px;border-radius:9px;border:1px solid var(--line);background:var(--ink);color:var(--surface);box-shadow:0 5px 20px #102b1b22;font-size:14px;overflow-wrap:anywhere}
+:root[data-theme="dark"] .toast{--line:#4b6455;background:#22332b;color:var(--ink);box-shadow:0 5px 20px #080f0b80}
+.toast.error{border-inline-start:4px solid #ee8d73}
+.spin svg{animation:spin .8s linear infinite}
+@keyframes spin {
+  to{transform:rotate(360deg)}
+}
+@media(min-width:1550px) {
+  .workspace{padding-top:42px}
+  .source-card{padding:25px 28px}
+  .source-grid{gap:24px}
+  #source-text{height:105px}
+  .page-heading{margin-bottom:27px}
+  .queue-card{margin-top:24px}
+}
+@media(max-width:1040px) {
+  .source-grid{grid-template-columns:minmax(0,1.9fr) minmax(222px,1fr);gap:15px}
+  .source-card{padding:18px}
+  .topbar-inner{gap:22px}
+  .nav-item{padding:0 10px}
+  .dock-inner{gap:13px}
+  .deck{padding:16px}
+  .format-block{padding-left:13px}
+  .shell{width:calc(100% - 48px)}
+}
+@media(max-width:800px) {
+  .shell{width:calc(100% - 32px)}
+  .topbar-inner{gap:15px}
+  .service-status{display:none}
+  .toolbar-divider{display:none}
+  .main-nav{gap:0}
+  .source-grid{grid-template-columns:minmax(0,1fr) 195px;gap:12px}
+  .platform{padding:0 5px;font-size:11px}
+  .platforms{gap:3px}
+  .card-heading,.heading-label{gap:7px}
+  .section-icon{width:28px;height:28px}
+  .source-card{padding:16px}
+  .deck-wave{width:37px}
+  .dock-inner{flex-wrap:wrap;gap:7px 12px;align-items:center}
+  .directory-block{flex-basis:45%}
+  .grouping-option{order:4;height:22px}
+  .format-block{padding-left:0;border:0}
+  .download{padding-inline:12px}
+  .workspace{padding-top:21px}
+  .queue-heading{padding:13px 16px}
+}
+@media(max-width:680px) {
+  .source-grid{grid-template-columns:1fr}
+  .deck{min-height:85px;padding:13px 17px;justify-content:space-between}
+  .deck-heading,.deck-footer{justify-content:flex-start}
+  .deck-heading{gap:14px}
+  .tape{left:auto;right:9px;top:50%;width:156px;height:80px;transform:translateY(-50%)}
+  .deck-footer{margin-top:9px;max-width:60%}
+  .deck-wave{display:none}
+  .brand{font-size:20px;gap:7px}
+  .brand-mark{width:31px;height:31px}
+  .nav-item{font-size:13px;padding:0 8px;gap:4px}
+  .nav-item>span[data-icon]{display:none}
+  .nav-tools{gap:0}
+  .icon-btn{min-width:31px}
+  .topbar-inner{min-height:57px;gap:8px}
+  .page-heading{margin-bottom:16px}
+  .queue-card{margin-top:14px}
+  .dock-inner{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px 9px;padding:9px 0}
+  .directory-block{grid-column:1/3}
+  .grouping-option{grid-column:3;grid-row:1;font-size:12px;height:34px}
+  .format-block{grid-column:1;grid-row:2;display:flex;gap:6px;align-items:center}
+  .format-block .field-caption,.download-block .field-caption{margin:0}
+  .download-block{grid-column:2/4;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+  .directory-block>.field-caption{display:none}
+  .select-wrap select{min-width:100px}
+  .empty-queue{min-height:150px}
+}
+@media(max-width:425px) {
+  .shell{width:calc(100% - 22px)}
+  .nav-item{padding:0 5px;font-size:12px}
+  .brand{font-size:18px}
+  .brand-mark{width:28px;height:28px}
+  .nav-tools .icon-btn{min-width:28px}
+  .service-status,.live-count{display:none}
+  .platform svg{display:none}
+  .parse-actions{gap:5px}
+  .btn{padding-inline:10px}
+  .clear-input{padding-inline:4px}
+  .queue-tools{gap:7px}
+  .directory-row{gap:3px}
+  .grouping-option{gap:4px}
+  .format-block>.field-caption{display:none}
+  .directory-picker{padding:0 6px}
+  .card-heading{flex-wrap:wrap}
+  .main-nav{flex:1;justify-content:center}
+  .topbar-inner{gap:4px}
+}
+@media(max-width:345px) {
+  .nav-item{padding:0 3px}
+  .brand{gap:2px}
+  .brand-mark{width:25px;height:25px}
+  .main-nav{gap:0}
+  .platforms{margin-left:auto}
+  .directory-block{grid-column:1/4}
+  .grouping-option{grid-column:1/4;grid-row:3;height:17px}
+  .empty-queue p{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+</style>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" focusable="false" width="0" height="0" style="position:absolute;pointer-events:none"><defs>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></symbol>
+      <symbol id="i-list-checks" viewBox="0 0 24 24"><path d="m3 6 1.6 1.6L8 4m2 3h10M3 14l1.6 1.6L8 12m2 3h10"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2.6 8.5M3 4v6h6m3-4v6l3.6 2"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14A8.8 8.8 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9 4 .8-1.5h4.4l.8 1.5.3 1.2 1.6 1 1.4-.2 1.7.3 1.9 3.4-.7 1.6-1 1v1.6l1 1 .7 1.6-1.9 3.3-1.7.3-1.4-.3-1.6 1-.3 1.2-.8 1H9.8l-.8-1-.4-1.4-1.4-.8-1.5.3-1.5-.3-1.9-3.4.6-1.5 1.1-1v-1.7l-1.1-1-.6-1.4 1.9-3.5 1.5-.3 1.5.3 1.5-.9z" transform="translate(1 0) scale(.92)"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13.7 4-4m-6.6 1.7-2 2a4.3 4.3 0 0 0 6.1 6.1l3.3-3.3a4.3 4.3 0 0 0 0-6.1m1.8 2.5 2-2a4.3 4.3 0 1 0-6.1-6.1L9.2 7.8a4.3 4.3 0 0 0 0 6.1"/></symbol>
+      <symbol id="i-bili" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="13.5" rx="3"/><path d="m7 3 4 4m6-4-4 4M7.5 12v2.5M16.5 12v2.5"/></symbol>
+      <symbol id="i-douyin" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M13 2h3a6 6 0 0 0 5 5.4v3.2a10 10 0 0 1-5-1.8v7.4a6.5 6.5 0 1 1-6.4-6.5h.9v3.4l-.9-.1a3.1 3.1 0 1 0 3.4 3.1z"/></symbol>
+      <symbol id="i-redbook" viewBox="0 0 24 24"><path d="M3 5.5h6v13H3zm10 0h3v13h-3zm7 5v8m-2-12 2-.5"/></symbol>
+      <symbol id="i-scan-line" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M4 12h16"/></symbol>
+      <symbol id="i-loader" viewBox="0 0 24 24"><path d="M20.7 13A8.7 8.7 0 1 1 12 3.3"/></symbol>
+      <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="4" rx="1" fill="var(--surface)"/></symbol>
+      <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m14 3.7 6.3 6.2a1.5 1.5 0 0 1 0 2.1l-8.1 8.2H8.4l-5-5a1.5 1.5 0 0 1 0-2.1l8.5-9.4a1.5 1.5 0 0 1 2.1 0zm-6.4 5.8 7.8 7.8M11 20h10"/></symbol>
+      <symbol id="i-audio-lines" viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m5-14v18m5-15v12m4-8v4"/></symbol>
+      <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="4.5" height="8" rx="1.6"/><rect x="16.5" y="12" width="4.5" height="8" rx="1.6"/></symbol>
+      <symbol id="i-list-music" viewBox="0 0 24 24"><path d="M3 5h13M3 10h10M3 15h6m7 3V9l5-1"/><ellipse cx="13.5" cy="18.5" rx="2.5" ry="2"/></symbol>
+      <symbol id="i-flip" viewBox="0 0 24 24"><path d="M3 5h12l-3-3M21 19H9l3 3M3 9v7m18-1V8m-3 5 3-5 2 3M1 13l2 3 3-4"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5.5C3 4.7 3.7 4 4.5 4H10l2 3h7.5c.8 0 1.5.7 1.5 1.5v10c0 .8-.7 1.5-1.5 1.5h-15c-.8 0-1.5-.7-1.5-1.5z"/></symbol>
+      <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3 7V5.5C3 4.7 3.7 4 4.5 4H10l2 3h7.5c.8 0 1.5.7 1.5 1.5v10c0 .8-.7 1.5-1.5 1.5h-15c-.8 0-1.5-.7-1.5-1.5zM12 10v7m-3.5-3.5h7"/></symbol>
+      <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 18V5.5C3 4.7 3.7 4 4.5 4H10l2 3h6a2 2 0 0 1 2 2v1M3 19l3-8h16l-3 9H4z"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.5a1.2 1.2 0 0 1 1.8-1l12 7.5a1.2 1.2 0 0 1 0 2l-12 7.5a1.2 1.2 0 0 1-1.8-1z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-volume-2" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0a5 5 0 0 1 0 6m2.5-9a9 9 0 0 1 0 12"/></symbol>
+      <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6"/></symbol>
+      <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8 8 12 12M8 16 20 4"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17V6l11-2v11M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="m10.5 4-8 14c-.6 1 .2 2 1.4 2h16.2c1.2 0 2-1 1.4-2l-8-14a1.7 1.7 0 0 0-3 0zM12 9v4m0 3v.1"/></symbol>
+      <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M5.5 12A6.5 6.5 0 0 1 12 5.5"/></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4.5-1 12-12a1.6 1.6 0 0 0 0-2.3l-1.2-1.2a1.6 1.6 0 0 0-2.3 0l-12 12z"/></symbol>
+  </defs></svg>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#workspace-top" aria-label="拾音盒工作台">
+        <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#176952"/><g stroke="#C8F6CB" stroke-width="3.1" stroke-linecap="round"><path d="M9 18v5m5-11v16m6-20v24m6-19v14m5-10v6"/></g></svg>
+        <span>拾音盒</span>
+      </a>
+      <nav class="main-nav" aria-label="主导航">
+        <button id="work-nav" class="nav-item current" type="button" aria-current="page"><span data-icon="grid"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-grid"/></svg></span>工作台</button>
+        <button class="nav-item" data-panel="tasks" type="button"><span data-icon="list-checks"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-list-checks"/></svg></span>下载任务<span class="live-count" id="task-count" hidden></span></button>
+        <button class="nav-item" data-panel="history" type="button"><span data-icon="history"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-history"/></svg></span>历史记录</button>
+      </nav>
+      <div class="nav-tools">
+        <span class="service-status" id="service-status" role="status"><i></i><span>本地工作台</span></span>
+        <span class="toolbar-divider"></span>
+        <button class="icon-btn" id="theme-toggle" type="button" title="切换主题" aria-label="切换主题"><span data-icon="moon"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-moon"/></svg></span></button>
+        <button class="icon-btn" data-panel="settings" type="button" title="设置" aria-label="设置"><span data-icon="settings"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-settings"/></svg></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace-scroll" id="workspace">
+    <div class="shell workspace" id="workspace-top">
+    <div class="page-heading">
+      <h1>音频工作台</h1>
+      <p>从分享链接提取音频，试听、裁剪并导出到本地。</p>
+    </div>
+
+    <div class="source-grid">
+      <section class="source-card card" aria-labelledby="source-title">
+        <div class="card-heading">
+          <div class="heading-label"><span class="section-icon"><span data-icon="link"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-link"/></svg></span></span><h2 id="source-title">链接解析</h2></div>
+          <div class="platforms" aria-label="支持的平台">
+            <span class="platform bilibili"><span data-icon="bili"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-bili"/></svg></span>哔哩哔哩</span>
+            <span class="platform douyin"><span data-icon="douyin"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-douyin"/></svg></span>抖音</span>
+            <span class="platform xhs"><span data-icon="redbook"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-redbook"/></svg></span>小红书</span>
+          </div>
+        </div>
+        <form id="parse-form">
+          <label class="sr-only" for="source-text">分享口令或链接</label>
+          <textarea id="source-text" placeholder="在此粘贴分享链接或整段分享口令&#10;批量解析时，每行放一个链接" rows="3" spellcheck="false" autocomplete="off"></textarea>
+          <div class="parse-actions">
+            <button class="btn primary" id="parse" type="submit"><span data-icon="scan-line"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-scan-line"/></svg></span><span id="parse-label">开始解析</span></button>
+            <button class="btn secondary" id="paste-parse" type="button"><span data-icon="clipboard"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-clipboard"/></svg></span>粘贴并解析</button>
+            <button class="btn quiet clear-input" id="clear-input" type="button"><span data-icon="eraser"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-eraser"/></svg></span>清空</button>
+          </div>
+        </form>
+        <p class="inline-error" id="parse-error" role="alert" hidden></p>
+      </section>
+
+      <aside class="deck" aria-labelledby="deck-title">
+        <div class="deck-heading"><h2 id="deck-title"><span data-icon="audio-lines"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-audio-lines"/></svg></span>试听台</h2><span class="deck-status"><i></i><span id="deck-status">待机</span></span></div>
+        <svg class="tape" viewBox="0 0 340 145" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="case" x1="25" y1="0" x2="200" y2="145" gradientUnits="userSpaceOnUse"><stop stop-color="#D6E1CD"/><stop offset=".55" stop-color="#B2C6B0"/><stop offset="1" stop-color="#8FA897"/></linearGradient>
+            <linearGradient id="label" x1="30" y1="20" x2="280" y2="86" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF1CA"/><stop offset="1" stop-color="#EEE0B6"/></linearGradient>
+            <pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 3l3-3" stroke="#285043" stroke-opacity=".2" stroke-width=".6"/></pattern>
+            <g id="spool"><circle r="14" fill="#294A40"/><circle r="11.8" stroke="#C5D4B7" stroke-width="2"/><g fill="#C5D4B7"><path id="tooth" d="M-2-12h4v5h-4z"/><use href="#tooth" transform="rotate(60)"/><use href="#tooth" transform="rotate(120)"/><use href="#tooth" transform="rotate(180)"/><use href="#tooth" transform="rotate(240)"/><use href="#tooth" transform="rotate(300)"/></g><circle r="4.4" fill="#173D34"/></g>
+            <g id="screw"><circle r="2.7" fill="#698878" stroke="#D3DEBF" stroke-width=".7"/><path d="M-1.3 0h2.6M0-1.3v2.6" stroke="#2C5244" stroke-width=".8"/></g>
+          </defs>
+          <g transform="translate(49,7) rotate(-5 120 65)">
+            <rect x="2" y="5" width="240" height="126" rx="10" fill="#092C26" opacity=".65"/>
+            <rect width="240" height="126" rx="9" fill="url(#case)" stroke="#D8E3CF" stroke-width="1.5"/>
+            <rect x="3" y="3" width="234" height="120" rx="7" stroke="#7C9786"/>
+            <rect x="12" y="10" width="216" height="84" rx="6" fill="url(#label)" stroke="#597768"/>
+            <path d="M13 60h214v8H13z" fill="#E6B87E"/><path d="M13 70h214v8H13z" fill="#D68765"/><path d="M13 80h214v8H13z" fill="#C96650"/>
+            <path d="M56 31h155m-155 5h120" stroke="#92A38A" stroke-width="1"/>
+            <rect x="21" y="18" width="24" height="18" rx="2.5" fill="#36584A"/><text x="33" y="31.5" text-anchor="middle" fill="#F5E8C3" font-family="Arial,sans-serif" font-size="14" font-weight="bold">A</text>
+            <text x="55" y="26.5" fill="#496755" font-family="Arial,sans-serif" font-size="8" font-weight="bold" letter-spacing="1.6">STEREO CASSETTE</text>
+            <rect x="46" y="43" width="148" height="36" rx="17" fill="#344C3E" stroke="#E5CDA1" stroke-width="2"/>
+            <rect x="86" y="50" width="68" height="22" rx="3" fill="#9EAC90"/><path d="M88 61h64v9H88z" fill="#554C39"/><path d="M97 55v4m9-4v4m9-4v4m9-4v4m9-4v4m9-4v4" stroke="#58715B"/>
+            <use href="#spool" x="66" y="61"/><use href="#spool" x="174" y="61"/>
+            <path d="m50 124 10-24h120l10 24z" fill="#A2B7A0" stroke="#789580"/><path d="m53 123 8-20h118l8 20z" fill="url(#hatch)"/>
+            <g fill="#284D3D"><circle cx="67" cy="117" r="4"/><circle cx="173" cy="117" r="4"/><circle cx="83" cy="114" r="2.7"/><circle cx="157" cy="114" r="2.7"/></g>
+            <use href="#screw" x="7" y="7"/><use href="#screw" x="233" y="7"/><use href="#screw" x="7" y="118"/><use href="#screw" x="233" y="118"/>
+            <path d="M17 99h24m-24 3h24m-24 3h24m158-6h24m-24 3h24m-24 3h24" stroke="#809986"/>
+          </g>
+        </svg>
+        <div class="deck-footer"><span class="deck-caption"><span data-icon="headphones"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-headphones"/></svg></span><span id="deck-caption">等待载入音轨</span></span><svg class="deck-wave" viewBox="0 0 76 18" fill="none" aria-hidden="true"><path d="M2 8v2m4-4v6m4-8v10m4-8v6m4-10v14m4-11v8m4-5v2m4-6v10m4-13v16m4-11v6m4-8v10m4-7v4m4-8v12m4-9v6m4-4v2m4-7v12m4-9v6m4-5v4m4-3v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></div>
+      </aside>
+    </div>
+
+    <section class="queue-card card" aria-labelledby="queue-title">
+      <div class="queue-heading">
+        <div class="heading-label"><span class="section-icon"><span data-icon="list-music"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-list-music"/></svg></span></span><h2 id="queue-title">解析队列</h2><span id="queue-count" class="count-badge">0</span></div>
+        <div class="queue-tools">
+          <label class="check-label"><input type="checkbox" id="select-all" disabled>全选</label>
+          <button type="button" id="invert" class="text-btn" disabled><span data-icon="flip"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-flip"/></svg></span>反选</button>
+          <button type="button" id="clear-queue" class="text-btn" title="清空解析队列" aria-label="清空解析队列" hidden><span data-icon="eraser"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-eraser"/></svg></span></button>
+        </div>
+      </div>
+      <div id="queue-root"></div>
+      <div class="empty-queue" id="empty-queue">
+        <svg width="77" height="59" viewBox="0 0 88 65" fill="none" aria-hidden="true">
+          <rect x="20" y="7" width="41" height="40" rx="6" transform="rotate(-12 20 7)" fill="var(--empty-back)" stroke="var(--empty-line)"/>
+          <rect x="25" y="9" width="45" height="42" rx="6" transform="rotate(7 25 9)" fill="var(--empty-mid)" stroke="var(--empty-line)"/>
+          <rect x="18" y="16" width="47" height="41" rx="7" fill="var(--empty-front)" stroke="var(--empty-line)" stroke-width="1.4"/>
+          <g stroke="#41866B" stroke-width="2.8" stroke-linecap="round"><path d="M29 34v5m6-11v17m6-21v23m6-17v13m6-10v7"/></g>
+          <g stroke="#8CB29A" stroke-width="1.4" stroke-linecap="round"><path d="M74 20v6m-3-3h6M9 41v4m-2-2h4"/><circle cx="75" cy="47" r="1"/></g>
+        </svg>
+        <h3>队列还是空的</h3><p>在上方粘贴链接，解析后的音轨会出现在这里。</p>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="dock" id="export-dock" aria-label="导出控制栏">
+    <div class="shell dock-inner">
+      <div class="directory-block">
+        <span class="field-caption">保存目录</span>
+        <p class="lan-save-hint" id="lan-save-hint" hidden>保存到电脑设置的目录</p>
+        <div class="directory-row" id="local-directory">
+          <button id="pick-folder" class="directory-picker" type="button" title="选择文件夹"><span data-icon="folder"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-folder"/></svg></span><span id="directory-path">选择文件夹</span><span data-icon="chevron-down"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-chevron-down"/></svg></span></button>
+          <button id="create-folder" class="icon-btn square" title="新建子文件夹" aria-label="新建子文件夹" type="button"><span data-icon="folder-plus"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-folder-plus"/></svg></span></button>
+          <button id="open-folder" class="icon-btn square" title="打开文件夹" aria-label="打开文件夹" type="button"><span data-icon="folder-open"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-folder-open"/></svg></span></button>
+        </div>
+      </div>
+      <label class="grouping-option"><input type="checkbox" id="group-folders"><span class="switch" aria-hidden="true"></span><span>按合集建子文件夹</span></label>
+      <div class="format-block">
+        <label class="field-caption" for="format">导出格式</label>
+        <div class="select-wrap"><select id="format"><option value="mp3">MP3 320k</option><option value="m4a">M4A 原流</option></select><span data-icon="chevron-down"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-chevron-down"/></svg></span></div>
+      </div>
+      <div class="download-block">
+        <span id="selection-summary" class="field-caption">已选 0 项</span>
+        <button type="button" class="btn primary download" id="download" disabled><span data-icon="download"><svg class="ui-icon" aria-hidden="true" width="18" height="18"><use href="#i-download"/></svg></span><span id="download-label">下载选中</span></button>
+      </div>
+    </div>
+  </footer>
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>

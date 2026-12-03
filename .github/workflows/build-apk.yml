@@ -1,0 +1,127 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Read the pinned Gradle distribution
+        id: gradle
+        run: |
+          properties=gradle/wrapper/gradle-wrapper.properties
+          version=$(sed -nE 's|^distributionUrl=.*gradle-([0-9.]+)-bin\.zip$|\1|p' "$properties")
+          [[ -n "$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: ${{ steps.gradle.outputs.version }}
+      - name: Initialize Gradle Wrapper
+        env:
+          GRADLE_VERSION: ${{ steps.gradle.outputs.version }}
+        run: |
+          bootstrap=$(mktemp -d)
+          touch "$bootstrap/settings.gradle.kts"
+          gradle -p "$bootstrap" wrapper --gradle-version "$GRADLE_VERSION" --distribution-type bin
+          install -m 755 "$bootstrap/gradlew" ./gradlew
+          install -m 644 "$bootstrap/gradle/wrapper/gradle-wrapper.jar" gradle/wrapper/
+      - name: Install Android SDK packages
+        run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+      - name: Verify Debug APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/apks"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apks/shiyinbox-debug.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/apks/shiyinbox-debug.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiyinbox-debug
+          path: ${{ runner.temp }}/apks/shiyinbox-debug.apk
+          compression-level: 0
+          if-no-files-found: error
+
+      # To support upgrades across releases, supply the same keystore in these four secrets.
+      - name: Sign and verify Release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.APK_KEYSTORE_BASE64 }}
+          APK_STORE_PASSWORD: ${{ secrets.APK_STORE_PASSWORD }}
+          APK_KEY_ALIAS: ${{ secrets.APK_KEY_ALIAS }}
+          APK_KEY_PASSWORD: ${{ secrets.APK_KEY_PASSWORD }}
+        run: |
+          export APK_KEYSTORE_PATH="$RUNNER_TEMP/shiyinbox-release.keystore"
+          trap 'rm -f -- "$APK_KEYSTORE_PATH"' EXIT
+          umask 077
+          release_name=shiyinbox-release
+          if [[ -n "$KEYSTORE_B64$APK_STORE_PASSWORD$APK_KEY_ALIAS$APK_KEY_PASSWORD" ]]; then
+            : "${KEYSTORE_B64:?Missing APK_KEYSTORE_BASE64}" "${APK_STORE_PASSWORD:?Missing APK_STORE_PASSWORD}" "${APK_KEY_ALIAS:?Missing APK_KEY_ALIAS}" "${APK_KEY_PASSWORD:?Missing APK_KEY_PASSWORD}"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$APK_KEYSTORE_PATH"
+          else
+            release_name=shiyinbox-release-testkey
+            export APK_KEY_ALIAS=shiyinbox APK_STORE_PASSWORD=android APK_KEY_PASSWORD=android
+            keytool -genkeypair -noprompt -keystore "$APK_KEYSTORE_PATH" -storetype PKCS12 \
+              -alias "$APK_KEY_ALIAS" -storepass:env APK_STORE_PASSWORD -keypass:env APK_KEY_PASSWORD \
+              -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=ShiyinBox CI Test'
+          fi
+          unset KEYSTORE_B64
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apks/$release_name.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/apks/$release_name.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiyinbox-release
+          path: ${{ runner.temp }}/apks/shiyinbox-release*.apk
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shiyinbox-*
+          merge-multiple: true
+          path: apks
+      - name: Publish installable APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" apks/*.apk --clobber
+          else
+            notes='在 Android 手机上下载 shiyinbox-release.apk 安装。'
+            if [[ -f apks/shiyinbox-release-testkey.apk ]]; then
+              notes='在 Android 手机上下载 shiyinbox-release-testkey.apk 安装。本次构建使用临时签名，跨构建覆盖安装需要相同的签名密钥。'
+            fi
+            gh release create "$RELEASE_TAG" apks/*.apk --verify-tag --generate-notes --notes "$notes"
+          fi

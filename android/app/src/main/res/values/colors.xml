@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_forest">#195844</color>
+    <color name="launch_surface">#F5FAF6</color>
+    <color name="launch_accent">#226C52</color>
+</resources>
