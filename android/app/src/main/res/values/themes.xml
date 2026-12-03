@@ -9,6 +9,6 @@
         <item name="android:navigationBarColor">@color/launch_surface</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
-    <item name="ic_launcher" type="mipmap">@drawable/ic_launcher_legacy</item>
-    <item name="ic_launcher_round" type="mipmap">@drawable/ic_launcher_legacy</item>
+    <item name="ic_launcher" type="mipmap">@mipmap/ic_launcher_legacy</item>
+    <item name="ic_launcher_round" type="mipmap">@mipmap/ic_launcher_legacy</item>
 </resources>
