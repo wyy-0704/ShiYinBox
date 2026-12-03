@@ -20,10 +20,10 @@ jobs:
         shell: bash
         working-directory: android
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -38,27 +38,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: ${{ steps.gradle.outputs.version }}
-      - name: Initialize Gradle Wrapper
-        env:
-          GRADLE_VERSION: ${{ steps.gradle.outputs.version }}
-        run: |
-          bootstrap=$(mktemp -d)
-          touch "$bootstrap/settings.gradle.kts"
-          gradle -p "$bootstrap" wrapper --gradle-version "$GRADLE_VERSION" --distribution-type bin
-          install -m 755 "$bootstrap/gradlew" ./gradlew
-          install -m 644 "$bootstrap/gradle/wrapper/gradle-wrapper.jar" gradle/wrapper/
+      - name: Verify Gradle on PATH
+        run: gradle --version
       - name: Install Android SDK packages
-        run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
+        run: |
+          sdkmanager="${ANDROID_HOME:?}/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          "$sdkmanager" --licenses < <(yes) >/dev/null
+          "$sdkmanager" 'platforms;android-35' 'build-tools;34.0.0' 'build-tools;35.0.0'
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: gradle assembleDebug
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
+        run: gradle testDebugUnitTest
       - name: Verify Debug APK
         run: |
           mkdir -p "$RUNNER_TEMP/apks"
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apks/shiyinbox-debug.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/apks/shiyinbox-debug.apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: shiyinbox-debug
           path: ${{ runner.temp }}/apks/shiyinbox-debug.apk
@@ -88,10 +85,10 @@ jobs:
               -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=ShiyinBox CI Test'
           fi
           unset KEYSTORE_B64
-          ./gradlew --no-daemon assembleRelease
+          gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apks/$release_name.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/apks/$release_name.apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: shiyinbox-release
           path: ${{ runner.temp }}/apks/shiyinbox-release*.apk
@@ -105,7 +102,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: shiyinbox-*
           merge-multiple: true
